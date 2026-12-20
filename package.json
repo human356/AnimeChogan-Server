@@ -4,11 +4,14 @@
   "private": true,
   "description": "سرور بازی آنلاین انیمه چوگان: مچ‌میکینگ، دعوت گروهی تلگرام، تماشای زنده",
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node scripts/smoke-test.mjs"
+    "test": "node scripts/smoke-test.mjs",
+    "prestart": "node scripts/sync-games.mjs"
   },
   "dependencies": {
     "ws": "^8.18.0"
