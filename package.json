@@ -1,0 +1,16 @@
+{
+  "name": "chogan-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "سرور بازی آنلاین انیمه چوگان: مچ‌میکینگ، دعوت گروهی تلگرام، تماشای زنده",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node scripts/smoke-test.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
