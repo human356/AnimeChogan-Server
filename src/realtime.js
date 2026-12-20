@@ -57,7 +57,7 @@ export function attachWebSocket(server, { originAllowed }) {
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname !== '/ws') return socket.destroy();
-    if (!originAllowed(req.headers.origin)) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); return socket.destroy(); }
+    if (!originAllowed(req.headers.origin, req)) { socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); return socket.destroy(); }
     let who = null;
     try { who = identify({ initData: url.searchParams.get('init') || '', clientId: url.searchParams.get('cid') || '' }); }
     catch { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); return socket.destroy(); }

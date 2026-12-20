@@ -16,17 +16,38 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8', '.ico': 'image/x-icon'
 };
 
-const originAllowed = (origin) => {
-  if (!origin || !config.corsOrigins.length) return true;   // هم‌مبدأ یا بدون محدودیت
-  return config.corsOrigins.includes(origin);
+const normOrigin = (s) => String(s || '').trim().replace(/\/+$/, '').toLowerCase();
+const originAllowed = (origin, req) => {
+  if (!origin || !config.corsOrigins.length) return true;   // بدون محدودیت
+  if (config.corsOrigins.includes('*')) return true;
+  const o = normOrigin(origin);
+  if (config.corsOrigins.some((c) => normOrigin(c) === o)) return true;
+  // هم‌مبدأ: وقتی فرانت را خودِ همین سرور سرو می‌کند، مرورگر برای POST و WebSocket هم Origin می‌فرستد
+  if (req) {
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+    try { if (host && new URL(origin).host.toLowerCase() === host) return true; } catch { /* origin نامعتبر */ }
+  }
+  return false;
 };
 
+/** آدرس‌های داخلی/خصوصی: پراکسی‌ی پلتفرم (Railway، Render، ...) از این رده‌ها وصل می‌شود */
+function isPrivateIp(ip) {
+  ip = String(ip || '').replace(/^::ffff:/i, '').toLowerCase();
+  if (ip === '::1' || ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80')) return true;
+  const m = /^(\d+)\.(\d+)\./.exec(ip);
+  if (!m) return false;
+  const a = +m[1], b = +m[2];
+  return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
 function clientIp(req) {
-  if (config.trustProxy) {
+  const peer = req.socket.remoteAddress || '';
+  // اگر TRUST_PROXY=1 باشد یا اتصال از پراکسی داخلی بیاید، IP واقعی کاربر از X-Forwarded-For خوانده می‌شود.
+  // (قبلاً همه‌ی کاربران یک IP پراکسی می‌شدند و سقف ۳۰۰ درخواست/دقیقه بین همه مشترک بود → 429)
+  if (config.trustProxy || isPrivateIp(peer)) {
     const f = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
     if (f) return f;
   }
-  return req.socket.remoteAddress || '';
+  return peer;
 }
 
 async function readJson(req) {
@@ -186,7 +207,7 @@ export function createServer() {
       return serveStatic(req, res, url.pathname);
     }
     const cors = {};
-    if (origin && originAllowed(origin)) {
+    if (origin && originAllowed(origin, req)) {
       cors['Access-Control-Allow-Origin'] = origin;
       cors['Vary'] = 'Origin';
       cors['Access-Control-Allow-Headers'] = 'Content-Type, X-Telegram-Init-Data, X-Client-Id';
@@ -197,7 +218,7 @@ export function createServer() {
       res.end(JSON.stringify(data));
     };
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-    if (origin && !originAllowed(origin)) return out(403, { error: 'origin-not-allowed' });
+    if (origin && !originAllowed(origin, req)) return out(403, { error: 'origin-not-allowed' });
     try {
       if (!allow('ip|' + clientIp(req), 300, 60000)) throw new HttpError(429, 'rate-limited');
       for (const r of routes) {
